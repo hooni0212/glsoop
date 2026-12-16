@@ -329,6 +329,26 @@ test.describe('Writing event post contexts', () => {
     expect(listPayload.posts[0].excerpt).toContain('창밖으로 보이는 장면');
   });
 
+  test('preserves legacy context aliases while storing canonical prompt data', async ({ request }, testInfo) => {
+    const headers = buildAuthHeaders(getProjectUserId(testInfo));
+    const prompt = DAILY_WRITING_PROMPTS[1];
+    for (const key of ['writingEventContext', 'campaign_context', 'campaignContext']) {
+      const response = await request.post('/api/posts', {
+        headers,
+        data: {
+          title: `호환 context ${key}`, content: '기존 클라이언트의 글감 기록입니다.', category: 'essay',
+          [key]: { campaignKey: DAILY_WRITING_CAMPAIGN_KEY, campaignPromptKey: prompt.key, prompt_day: 99 },
+        },
+      });
+      expect(response.status()).toBe(200);
+      const payload = await response.json();
+      const stored = await withDb((db) => dbGet(db,
+        'SELECT event_key, prompt_key, prompt_day FROM post_writing_event_contexts WHERE post_id = ?',
+        [payload.post_id]));
+      expect(stored).toMatchObject({ event_key: DAILY_WRITING_CAMPAIGN_KEY, prompt_key: prompt.key, prompt_day: prompt.day });
+    }
+  });
+
   test('publishes body-first writing without requiring a title', async ({ request }, testInfo) => {
     const response = await request.post('/api/posts', {
       headers: buildAuthHeaders(getProjectUserId(testInfo)),
