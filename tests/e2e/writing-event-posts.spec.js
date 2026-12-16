@@ -223,15 +223,24 @@ test.describe('Writing event post contexts', () => {
       draftKeyPrefix
     );
 
-    const createResponsePromise = page.waitForResponse(
-      (response) => response.url().endsWith('/api/posts') && response.request().method() === 'POST'
-    );
+    // Read the real server response before the app's immediate redirect can
+    // evict Chromium's response body. Fulfil with that same response unchanged.
+    let publication;
+    await page.route('**/api/posts', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const response = await route.fetch();
+      publication = {
+        status: response.status(),
+        payload: await response.json(),
+        request: route.request().postDataJSON(),
+      };
+      await route.fulfill({ response });
+    });
     await page.locator('#saveBtn').click();
-    const createResponse = await createResponsePromise;
-    expect(createResponse.status()).toBe(200);
-    const createPayload = await createResponse.json();
+    await expect.poll(() => publication?.status).toBe(200);
+    const createPayload = publication.payload;
     expect(createPayload.post_id).toBeTruthy();
-    expect(createResponse.request().postDataJSON()).toMatchObject({
+    expect(publication.request).toMatchObject({
       title: '브라우저에서 완성한 프로젝트 글',
       category: status.today_prompt.defaultCategory,
       writing_event_context: {
