@@ -41,6 +41,11 @@ for (const file of candidates) {
   if (!states.has(field('상태'))) errors.push(`${relative}: invalid document state`);
   if (field('Canonical Path') && field('Canonical Path') !== relative) errors.push(`${relative}: canonical path mismatch`);
   const text = source.replace(/```[^\n]*\n[\s\S]*?```/g, '');
+  for (const line of text.split('\n').filter(line => line.trim().startsWith('|'))) {
+    for (const match of line.matchAll(/\[\[[^\]]+\]\]/g)) {
+      if (/(?<!\\)\|/.test(match[0])) errors.push(`${relative}: escape wikilink aliases in table cells or use Markdown links`);
+    }
+  }
   for (const match of text.matchAll(/!?\[\[([^\]\n]+)\]\]/g)) {
     const target = match[1].split('|')[0].replace(/\\$/, '').split('#')[0].trim();
     if (!target) continue;
