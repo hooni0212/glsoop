@@ -22,3 +22,6 @@ also remain necessary when reading previously published posts.
 Run `npm run check:orphans` as a reference heuristic, not as proof that an
 unreferenced URL has no users. Run the writing-event, prompt-quest and real
 signup tests when changing these boundaries.
+
+`npm run docs:check` validates planning-note metadata and local links when the
+private sibling vault is available. It reads the vault without publishing it.

@@ -9,6 +9,7 @@
     "e2e:ui:show": "node scripts/build-snapshot-gallery.mjs",
     "account:review": "node scripts/create-review-account.js",
     "check:orphans": "node scripts/check-orphans.mjs",
+    "docs:check": "node scripts/check-planning-docs.mjs",
     "start": "node server.js",
     "verify:phase2": "node scripts/verify-phase2.mjs",
     "verify:phase3": "node scripts/verify-phase3.mjs",
