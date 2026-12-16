@@ -22,6 +22,7 @@
 const express = require('express');
 
 const db = require('../db');
+const { get: dbGetAsync, all: dbAllAsync, run: dbRunAsync } = require('../utils/dbAsync');
 const { authRequired, authOptional } = require('../middleware/auth');
 const { saveHashtagsForPostFromInput } = require('../utils/hashtags');
 const { handlePostCreated, handleLikeAdded } = require('../utils/growth-service');
@@ -899,39 +900,6 @@ function extractTagsFromQuery(query = {}) {
 function getOptionalUserId(req) {
   return req.user?.id || null;
 }
-
-const dbGetAsync = (sql, params = []) =>
-  new Promise((resolve, reject) => {
-    db.get(sql, params, (err, row) => {
-      if (err) {
-        reject(err);
-        return;
-      }
-      resolve(row);
-    });
-  });
-
-const dbAllAsync = (sql, params = []) =>
-  new Promise((resolve, reject) => {
-    db.all(sql, params, (err, rows) => {
-      if (err) {
-        reject(err);
-        return;
-      }
-      resolve(rows);
-    });
-  });
-
-const dbRunAsync = (sql, params = []) =>
-  new Promise((resolve, reject) => {
-    db.run(sql, params, function onRun(err) {
-      if (err) {
-        reject(err);
-        return;
-      }
-      resolve(this);
-    });
-  });
 
 const saveHashtagsAsync = (postId, hashtags) =>
   new Promise((resolve) => {
