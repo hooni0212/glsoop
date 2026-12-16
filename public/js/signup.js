@@ -15,6 +15,14 @@ document.addEventListener('DOMContentLoaded', () => {
       window.glsoopUi.ensureFormFeedbackElement(form, 'signupMessage')) ||
     document.getElementById('signupMessage');
   const authUtils = window.glsoopAuthFormUtils || null;
+  const nextPath = authUtils && authUtils.safeNextPath(
+    new URLSearchParams(window.location.search).get('next')
+  );
+  if (nextPath) {
+    document.querySelectorAll('a[href="/html/login.html"]').forEach((link) => {
+      link.href = `/html/login.html?${new URLSearchParams({ next: nextPath })}`;
+    });
+  }
   const pwStrengthEl = document.getElementById('signupPwStrength');
 
   const nameInput = form.querySelector('input[name="name"], input#name');
@@ -373,6 +381,7 @@ document.addEventListener('DOMContentLoaded', () => {
       );
 
       const query = new URLSearchParams();
+      if (nextPath) query.set('next', nextPath);
       if (pendingId) {
         query.set('pending_id', pendingId);
       }

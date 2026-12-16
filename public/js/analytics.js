@@ -131,11 +131,15 @@
     const normalizedName = normalizeEventName(eventName);
     if (!normalizedName) return;
 
+    // Auth now carries the selected prompt in `next`. Keep that navigation
+    // context in the URL without exceeding the analytics API's path limit.
+    // Attribution remains in properties even when the query is omitted.
+    const fullPath = `${window.location.pathname}${window.location.search || ''}`;
     const payload = {
       event_name: normalizedName,
       session_id: getSessionId(),
       anonymous_id: getAnonymousId(),
-      page_path: `${window.location.pathname}${window.location.search || ''}`,
+      page_path: fullPath.length <= 255 ? fullPath : window.location.pathname,
       referrer: document.referrer || null,
       properties: normalizeProperties(properties),
     };

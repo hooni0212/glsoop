@@ -54,6 +54,12 @@ document.addEventListener('DOMContentLoaded', () => {
     !value.startsWith('//') &&
     !value.startsWith('/\\');
   const safeNextUrl = isSafeInternalPath(nextUrl) ? nextUrl : null;
+  const signupNext = authUtils && authUtils.safeNextPath(nextUrl);
+  if (signupNext) {
+    document.querySelectorAll('a[href="/html/signup.html"]').forEach((link) => {
+      link.href = `/html/signup.html?${new URLSearchParams({ next: signupNext })}`;
+    });
+  }
   const clamp01 = (value) => Math.max(0, Math.min(1, Number(value) || 0));
   const delay = (ms) => new Promise((resolve) => {
     window.setTimeout(resolve, Math.max(0, Number(ms) || 0));
