@@ -71,7 +71,8 @@ async function fetchAcquisitionFunnel({ days = 7, campaign = null, now = new Dat
   return { ...metrics, days: safeDays, campaign: campaignFilter, start, end,
     pending_24h_users: metrics.verified_users - metrics.matured_24h_users,
     first_post_24h_rate: metrics.matured_24h_users > 0
-      ? metrics.first_post_24h_users / metrics.matured_24h_users : null,
+      ? metrics.first_post_24h_users / metrics.matured_24h_users * 100 : null,
+    rate_unit: 'percent',
     definition: '동일 익명 ID·세션·캠페인의 웹 방문과 서버 확정 신규 인증/실제 첫 글. 스토어 설치·다른 기기 전환은 연결하지 않음.' };
 }
 

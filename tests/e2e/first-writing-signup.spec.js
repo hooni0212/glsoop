@@ -88,6 +88,18 @@ test.describe('First writing through real email signup', () => {
     await expect(page).toHaveURL(/\/html\/editor.html(?:\?|$)/);
     await publishAndCheck(page, email);
   });
+
+  test('direct campaign home visits keep attribution through a first prompt post', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-chrome', 'Direct landing variant runs once');
+    await page.goto(`/?${campaignQuery}`);
+    await page.locator('#homeWritingCampaign').getByRole('link', { name: '이 주제로 쓰기' }).click();
+    await page.locator('#glsoopAuthGateLoginBtn').click();
+    await page.getByRole('link', { name: '회원가입', exact: true }).click();
+    const email = await signupAndVerify(page, testInfo);
+    await expect(page).toHaveURL(/\/write\?/);
+    const promptKey = new URL(page.url()).searchParams.get('campaignPromptKey');
+    await publishAndCheck(page, email, promptKey);
+  });
 });
 
 async function publishAndCheck(page, email, promptKey) {

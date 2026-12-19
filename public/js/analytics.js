@@ -18,6 +18,18 @@
     'landing_path',
   ];
 
+  // Campaigns may point straight to today's prompt on the home page. Capture
+  // the same first-party attribution as /start without retaining arbitrary URL
+  // values, so signup still has this context after subsequent navigation.
+  const incoming = new URLSearchParams(window.location.search);
+  const currentCampaign = Object.fromEntries(ATTRIBUTION_FIELDS.filter(key => key.startsWith('utm_'))
+    .map(key => [key, incoming.get(key)])
+    .filter(([, value]) => typeof value === 'string' && /^[a-zA-Z0-9_.:-]{1,120}$/.test(value)));
+  if (Object.keys(currentCampaign).length) {
+    safeWrite(window.localStorage, ATTRIBUTION_KEY, JSON.stringify({ ...currentCampaign,
+      landing_path: window.location.pathname, captured_at: new Date().toISOString() }));
+  }
+
   function safeRead(storage, key) {
     try {
       return storage.getItem(key);
@@ -163,4 +175,7 @@
   trackEvent('page_view', {
     document_title: String(document.title || '').slice(0, 160),
   });
+  if (['/', '/index.html'].includes(window.location.pathname) && currentCampaign.utm_campaign) {
+    trackEvent('landing_view', { landing_kind: 'home' });
+  }
 })();

@@ -8,6 +8,7 @@ Glsoop.AdminPage = (function () {
 
   const overviewState = {
     days: 7,
+    campaign: '',
     initialized: false,
     loading: false,
   };
@@ -289,7 +290,9 @@ Glsoop.AdminPage = (function () {
     overviewBox.innerHTML = '<p class="gls-text-muted">운영 요약을 불러오는 중입니다...</p>';
 
     try {
-      const response = await fetch(`/api/admin/overview?days=${overviewState.days}`, {
+      const query = new URLSearchParams({ days: String(overviewState.days) });
+      if (overviewState.campaign) query.set('campaign', overviewState.campaign);
+      const response = await fetch(`/api/admin/overview?${query}`, {
         cache: 'no-store',
       });
       const payload = await parseJsonSafe(response);
@@ -364,6 +367,10 @@ Glsoop.AdminPage = (function () {
 
       <section class="admin-overview-section admin-overview-card" aria-labelledby="adminAcquisitionTitle">
         <h4 id="adminAcquisitionTitle">웹 첫 방문에서 첫 글까지</h4>
+        <label for="adminAcquisitionCampaign">캠페인</label>
+        <input id="adminAcquisitionCampaign" class="gls-input" placeholder="전체 캠페인" maxlength="120" value="${escapeHtml(overviewState.campaign)}">
+        <button id="adminAcquisitionApply" type="button" class="gls-btn gls-btn-secondary gls-btn-sm">조회</button>
+        <p class="gls-text-muted gls-text-small">이 영역은 조회 시점 기준 최근 ${Number(payload.acquisition_funnel?.days || overviewState.days)}일의 캠페인별 방문 세션입니다.</p>
         <p class="gls-text-muted gls-text-small">${escapeHtml(payload.acquisition_funnel?.definition || '신규 계측 이후 연결 가능한 웹 방문만 표시합니다.')}</p>
         <div class="admin-overview-metric-grid">
           ${[
@@ -606,6 +613,16 @@ Glsoop.AdminPage = (function () {
   }
 
   function bindOverviewPanelEvents(overviewBox) {
+    overviewBox.querySelector('#adminAcquisitionApply')?.addEventListener('click', () => {
+      const input = overviewBox.querySelector('#adminAcquisitionCampaign');
+      if (!input) return;
+      const campaign = input.value.trim();
+      input.setCustomValidity(campaign && !/^[a-zA-Z0-9_.:-]{1,120}$/.test(campaign)
+        ? '캠페인은 영문·숫자와 밑줄, 마침표, 콜론, 하이픈으로 입력해 주세요.' : '');
+      if (!input.reportValidity()) return;
+      overviewState.campaign = campaign;
+      loadOverview(overviewBox);
+    });
     overviewBox.querySelectorAll('[data-overview-target]').forEach((button) => {
       button.addEventListener('click', () => {
         const target = button.getAttribute('data-overview-target');
