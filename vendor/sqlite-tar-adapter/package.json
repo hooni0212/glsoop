@@ -1,0 +1,9 @@
+{
+  "name": "@glsoop/sqlite-tar-adapter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "sqlite3's synchronous installer API backed by unmodified node-tar 8",
+  "main": "index.cjs",
+  "engines": { "node": ">=22.22.2" },
+  "dependencies": { "tar-modern": "npm:tar@8.1.10" }
+}

@@ -39,9 +39,19 @@
     "nodemailer": "^10.2.1",
     "sanitize-html": "^2.17.6",
     "sharp": "^0.35.3",
-    "sqlite3": "^6.0.1"
+    "sqlite3": "^6.0.1",
+    "@glsoop/sqlite-tar-adapter": "file:vendor/sqlite-tar-adapter"
   },
   "devDependencies": {
     "@playwright/test": "^1.48.2"
+  },
+  "overrides": {
+    "sqlite3": {
+      "tar": "$@glsoop/sqlite-tar-adapter",
+      "node-gyp": "13.2.0"
+    }
+  },
+  "engines": {
+    "node": ">=22.22.2"
   }
 }
