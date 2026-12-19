@@ -236,6 +236,11 @@ async function queueDailyWritingProjectPush(input = {}) {
     };
   }
 
+  if (status.pushReminderEnabled === false) {
+    return { ok: true, skipped: true, reason: 'recurring_reminder_disabled', queued_count: 0,
+      eligible_user_count: 0, eligible_token_count: 0 };
+  }
+
   const recentActivityDays = clampInt(
     input.recentActivityDays ?? process.env.WRITING_PROJECT_PUSH_REMINDER_RECENT_ACTIVITY_DAYS,
     DEFAULT_RECENT_ACTIVITY_DAYS,

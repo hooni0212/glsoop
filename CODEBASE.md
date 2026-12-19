@@ -19,6 +19,12 @@ The campaign key containing `prototype` is a persisted/public identifier. It is
 not a reason to rename or delete the current feature. Historical prompt sets
 also remain necessary when reading previously published posts.
 
+`utils/recurringWritingPrompts.js` owns the versioned everyday prompt catalogue.
+`utils/dailyWritingCampaign.js` selects the KST calendar cycle and retains the
+historical catalogue for saved drafts/posts. Growth calendars opt into
+`scope=current_cycle`; the unscoped event-post API retains its history contract.
+Recurring content does not automatically enable reminder pushes.
+
 Run `npm run check:orphans` as a reference heuristic, not as proof that an
 unreferenced URL has no users. Run the writing-event, prompt-quest and real
 signup tests when changing these boundaries.
