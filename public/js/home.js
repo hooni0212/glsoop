@@ -104,6 +104,12 @@ const HomeCuration = (() => {
       </div>
     `;
     mount.classList.remove('gls-hidden');
+    const promptProperties = { source: 'web_home', campaign_key: event.key,
+      prompt_key: prompt.key, local_date_key: event.local_date_key };
+    window.glsoopAnalytics?.trackEvent('today_prompt_view', promptProperties);
+    mount.querySelector('.home-writing-campaign__prompt a')?.addEventListener('click', () => {
+      window.glsoopAnalytics?.trackEvent('today_prompt_start', promptProperties, { useBeacon: true });
+    });
     document.getElementById('homeWritingCampaignDismiss')?.addEventListener('click', () => {
       dismissWritingCampaign(event.key, event.local_date_key);
     });

@@ -188,6 +188,12 @@ function renderWritingCampaign(data, posts = []) {
       ${postsHtml || '<p class="gls-text-muted gls-mb-0">아직 프로젝트로 작성한 글이 없습니다.</p>'}
     </div>
   `;
+  const promptProperties = { source: 'web_growth', campaign_key: event.key,
+    prompt_key: prompt.key, local_date_key: event.local_date_key };
+  window.glsoopAnalytics?.trackEvent('today_prompt_view', promptProperties);
+  mount.querySelector('.growth-writing-campaign__today a')?.addEventListener('click', () => {
+    window.glsoopAnalytics?.trackEvent('today_prompt_start', promptProperties, { useBeacon: true });
+  });
 }
 
 function setSectionLoading(sectionId, isLoading) {

@@ -362,6 +362,20 @@ Glsoop.AdminPage = (function () {
         <div class="gls-text-muted gls-text-small">비교 기간 ${escapeHtml(comparisonLabel)} · 오늘 수치는 집계 중</div>
       </div>
 
+      <section class="admin-overview-section admin-overview-card" aria-labelledby="adminAcquisitionTitle">
+        <h4 id="adminAcquisitionTitle">웹 첫 방문에서 첫 글까지</h4>
+        <p class="gls-text-muted gls-text-small">${escapeHtml(payload.acquisition_funnel?.definition || '신규 계측 이후 연결 가능한 웹 방문만 표시합니다.')}</p>
+        <div class="admin-overview-metric-grid">
+          ${[
+            ['웹 방문 세션', payload.acquisition_funnel?.landing_sessions],
+            ['글감 조회 세션', payload.acquisition_funnel?.prompt_view_sessions],
+            ['글감 시작 세션', payload.acquisition_funnel?.prompt_start_sessions],
+            ['가입 인증 도달 세션', payload.acquisition_funnel?.verified_sessions],
+            ['첫 글 발행 도달 세션', payload.acquisition_funnel?.first_post_sessions],
+          ].map(([label, value]) => `<article class="admin-overview-metric"><p>${escapeHtml(label)}</p><strong>${value == null ? '미계측' : formatOverviewNumber(value)}</strong></article>`).join('')}
+        </div>
+        <p class="gls-text-muted gls-text-small">글감은 선택 경로입니다. 24시간 관찰 중 ${formatOverviewNumber(payload.acquisition_funnel?.pending_24h_users || 0)}명 · 관찰 완료 코호트 첫 글 비율 ${payload.acquisition_funnel?.first_post_24h_rate == null ? '아직 계산할 수 없음' : formatOverviewRate(payload.acquisition_funnel.first_post_24h_rate)}</p>
+      </section>
       <section class="admin-overview-section" aria-labelledby="adminOverviewHeadlineTitle">
         <div class="admin-overview-section__heading">
           <div>

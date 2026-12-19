@@ -123,7 +123,7 @@
       keepalive: true,
       body: json,
     })
-      .then(() => true)
+      .then((response) => response.ok)
       .catch(() => false);
   }
 
@@ -131,26 +131,33 @@
     const normalizedName = normalizeEventName(eventName);
     if (!normalizedName) return;
 
-    // Auth now carries the selected prompt in `next`. Keep that navigation
-    // context in the URL without exceeding the analytics API's path limit.
-    // Attribution remains in properties even when the query is omitted.
-    const fullPath = `${window.location.pathname}${window.location.search || ''}`;
+    // Auth URLs may contain email, OTP/reset tokens or nested redirect paths.
+    // Query/hash values never belong in analytics, regardless of URL length.
+    let referrer = null;
+    try {
+      const url = new URL(document.referrer);
+      referrer = `${url.origin}${url.pathname}`;
+    } catch (error) { /* No referrer is normal. */ }
     const payload = {
       event_name: normalizedName,
       session_id: getSessionId(),
       anonymous_id: getAnonymousId(),
-      page_path: fullPath.length <= 255 ? fullPath : window.location.pathname,
-      referrer: document.referrer || null,
+      page_path: window.location.pathname,
+      referrer,
       properties: normalizeProperties(properties),
     };
 
-    sendPayload(payload, options).catch(() => {
+    return sendPayload(payload, options).catch(() => {
       // 계측 전송 실패는 UX 흐름을 막지 않는다.
     });
   }
 
   window.glsoopAnalytics = {
     trackEvent,
+    getAcquisitionContext() {
+      return { anonymous_id: getAnonymousId(), session_id: getSessionId(),
+        properties: normalizeProperties({}) };
+    },
   };
 
   trackEvent('page_view', {

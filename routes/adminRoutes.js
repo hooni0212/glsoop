@@ -1,4 +1,5 @@
 const express = require('express');
+const { fetchAcquisitionFunnel } = require('../services/acquisitionFunnel');
 const bcrypt = require('bcrypt');
 const db = require('../db');
 const { authRequired, adminRequired } = require('../middleware/auth');
@@ -334,11 +335,14 @@ router.get('/overview', async (req, res) => {
   const days = parseOverviewDays(req.query?.days);
 
   try {
-    const overview = await fetchAdminOverview({ days });
+    const [overview, acquisitionFunnel] = await Promise.all([
+      fetchAdminOverview({ days }), fetchAcquisitionFunnel({ days, campaign: req.query.campaign }),
+    ]);
     return res.json({
       ok: true,
       message: '관리자 운영 요약을 불러왔습니다.',
       ...overview,
+      acquisition_funnel: acquisitionFunnel,
     });
   } catch (error) {
     console.error('[admin/overview] failed:', error);

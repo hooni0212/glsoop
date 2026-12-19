@@ -107,6 +107,13 @@ async function publishAndCheck(page, email, promptKey) {
   expect(rows[0].is_verified).toBe(1);
   expect(rows[0].content).toContain('오늘 오래 남겨 두고 싶은 장면');
   expect(rows[0].prompt_key).toBe(promptKey || null);
+  const acquisition = await readRows(`SELECT a.anonymous_id, a.session_id, a.properties_json
+    FROM user_acquisition_contexts a JOIN users u ON u.id=a.user_id WHERE u.email=?`, [email]);
+  expect(acquisition).toHaveLength(1);
+  expect(JSON.parse(acquisition[0].properties_json).utm_campaign).toBe('today_prompt_20261216');
+  const confirmed = await readRows(`SELECT anonymous_id,session_id FROM ux_events
+    WHERE user_id=(SELECT id FROM users WHERE email=?) AND event_name='verify_email_success' AND source='server_auth'`, [email]);
+  expect(confirmed[0]).toMatchObject({ anonymous_id: acquisition[0].anonymous_id, session_id: acquisition[0].session_id });
   await expect(page.locator('body')).toContainText('오늘의 첫 문장');
   // Long `next` URLs must not erase the signup funnel while restoring a prompt.
   // Compare only browser events; server success events use separate identities.
