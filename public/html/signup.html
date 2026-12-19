@@ -96,7 +96,7 @@
       </div>
 
       <!-- 회원가입 폼 -->
-      <form id="signupForm" class="auth-form-shell gls-antique-paper gls-antique-paper--mix">
+      <form method="post" action="/api/auth-form-unavailable" id="signupForm" class="auth-form-shell gls-antique-paper gls-antique-paper--mix">
         <div
           id="signupMessage"
           class="gls-feedback gls-feedback--info gls-mb-3"
@@ -228,7 +228,8 @@
         </div>
 
         <!-- 가입 버튼 -->
-        <button type="submit" class="gls-btn gls-btn-primary gls-btn-block gls-mt-2">가입하기</button>
+        <button type="submit" disabled data-auth-submit class="gls-btn gls-btn-primary gls-btn-block gls-mt-2">가입하기</button>
+      <noscript><p role="alert">계속하려면 JavaScript를 켜고 페이지를 새로고침해 주세요.</p></noscript>
       </form>
     </div>
   </section>

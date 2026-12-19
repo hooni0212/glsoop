@@ -42,7 +42,7 @@
         <p class="gls-mb-0 login-preview-card__copy">글숲 계정으로 로그인하고 오늘의 마음을 이어가세요.</p>
       </header>
 
-      <form id="loginForm" class="login-preview-form auth-ui-form" novalidate>
+      <form method="post" action="/api/auth-form-unavailable" id="loginForm" class="login-preview-form auth-ui-form" novalidate>
         <div
           id="loginMessage"
           class="gls-feedback gls-feedback--info gls-mb-3"
@@ -78,12 +78,13 @@
           >
         </div>
 
-        <button type="submit" class="gls-btn gls-btn-primary gls-btn-block">로그인</button>
+        <button type="submit" disabled data-auth-submit class="gls-btn gls-btn-primary gls-btn-block">로그인</button>
 
         <div class="login-preview-links gls-mt-3">
           <a href="/html/forgot-password.html" class="auth-link-inline">비밀번호 찾기</a>
           <a href="/html/signup.html" class="auth-link-inline">회원가입</a>
         </div>
+      <noscript><p role="alert">계속하려면 JavaScript를 켜고 페이지를 새로고침해 주세요.</p></noscript>
       </form>
     </section>
   </main>

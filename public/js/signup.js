@@ -317,6 +317,7 @@ document.addEventListener('DOMContentLoaded', () => {
         terms_version: legalMeta.terms_version,
         privacy_version: legalMeta.privacy_version,
         marketing_version: legalMeta.marketing_version,
+        analytics_context: window.glsoopAnalytics?.getAcquisitionContext?.() || null,
       };
 
       if (needNickname) {
@@ -409,4 +410,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
   });
+  // Enable submission only after this page has installed its async handler.
+  form.querySelectorAll("[data-auth-submit]").forEach((button) => { button.disabled = false; });
+
 });
