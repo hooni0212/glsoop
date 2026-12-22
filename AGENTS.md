@@ -111,7 +111,15 @@ After changes:
 - For UI changes, describe manual QA scenarios.
 - If a check cannot be run, explain why.
 
-## Final report
+## Source control completion
+
+- Finish each authorized implementation task by committing its intended changes on the task branch and checking `git status --short`.
+- Keep the source control view clean. Do not use stash, broad ignore rules, reset, or deletion to hide unfinished work.
+- If unrelated pre-existing changes exist, preserve them and report the exact remaining scope instead of committing or discarding them.
+- Push and integrate within the user's authorized scope. Remove a task branch only after verifying its commits are retained by the integration branch and checking for attached worktrees.
+- Preserve the task branch -> dev -> approved main release direction above.
+
+## Final report content
 
 When reporting back, include:
 

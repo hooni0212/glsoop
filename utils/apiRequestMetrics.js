@@ -12,6 +12,14 @@ function normalizeRouteKey(req) {
     .split('?')[0]
     .replace(/\/+$/, '') || '/api';
 
+  // Ops queries and unknown paths must never introduce user-provided text into metrics.
+  if (pathname.startsWith('/api/ops/')) {
+    const normalized = pathname.replace(/\/\d+(?=\/|$)/g, '/:id');
+    const allowed = new Set(['/api/ops/v1/overview', '/api/ops/v1/users', '/api/ops/v1/users/:id',
+      '/api/ops/v1/users/:id/activity-summary', '/api/ops/v1/operational-alerts', '/api/ops/v1/mcp']);
+    return allowed.has(normalized) ? normalized : '/api/ops/unknown';
+  }
+
   return pathname
     .replace(/\/\d+(?=\/|$)/g, '/:id')
     .replace(/\/[0-9a-f]{8}-[0-9a-f-]{27,}(?=\/|$)/gi, '/:id')
