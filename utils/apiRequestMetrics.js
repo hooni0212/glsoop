@@ -12,6 +12,10 @@ function normalizeRouteKey(req) {
     .split('?')[0]
     .replace(/\/+$/, '') || '/api';
 
+  if (pathname === '/api/ig-cloud-staging' || pathname.startsWith('/api/ig-cloud-staging/')) {
+    return '/api/ig-cloud-staging/[redacted]';
+  }
+
   // Ops queries and unknown paths must never introduce user-provided text into metrics.
   if (pathname.startsWith('/api/ops/')) {
     const normalized = pathname.replace(/\/\d+(?=\/|$)/g, '/:id');
@@ -28,6 +32,7 @@ function normalizeRouteKey(req) {
 
 function recordApiRequest(req, res, durationMs, now = new Date()) {
   if (!String(req.originalUrl || '').startsWith('/api')) return;
+  if (/^\/api\/ig-cloud-staging(?:\/|[?]|$)/.test(String(req.originalUrl || ''))) return;
 
   const statusCode = Number(res.statusCode) || 500;
   const statusClass = Math.max(1, Math.min(5, Math.floor(statusCode / 100)));
