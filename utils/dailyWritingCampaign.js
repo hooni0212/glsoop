@@ -1,3 +1,11 @@
+const {
+  RECURRING_WRITING_START_LOCAL_DATE,
+  RECURRING_WRITING_SET_KEY,
+  RECURRING_WRITING_TITLE,
+  RECURRING_WRITING_SUBTITLE,
+  RECURRING_WRITING_PROMPTS,
+} = require('./recurringWritingPrompts');
+
 const DAILY_WRITING_CAMPAIGN_KEY = 'glsoop-monthly-writing-project-prototype';
 const DAILY_WRITING_CAMPAIGN_TITLE = '글숲 한달 글쓰기 프로젝트';
 const DAILY_WRITING_CAMPAIGN_SUBTITLE = '매일 하나의 글감으로 30일 동안 글을 쌓아가요.';
@@ -562,6 +570,16 @@ const WRITING_EVENT_DEFINITIONS = [
     startLocalDate: CAMPAIGN_START_LOCAL_DATE,
     prompts: DAILY_WRITING_PROMPTS,
     promptSets: DAILY_WRITING_PROMPT_SETS,
+    // A separate catalogue keeps old post/draft keys and historical dates intact.
+    recurringPromptSet: {
+      key: RECURRING_WRITING_SET_KEY,
+      startsLocalDate: RECURRING_WRITING_START_LOCAL_DATE,
+      prompts: RECURRING_WRITING_PROMPTS,
+      title: RECURRING_WRITING_TITLE,
+      subtitle: RECURRING_WRITING_SUBTITLE,
+      // Reactivating content must not restart the old three-times-daily push.
+      pushReminderEnabled: false,
+    },
     source: 'daily_writing_project',
     promptLabel: '오늘의 글감',
     pushCampaignKind: 'daily_writing_project_prompt',
@@ -591,6 +609,8 @@ function getDefaultWritingEventDefinition() {
 }
 
 function getWritingEventPromptSet(event, now = getWritingEventNow()) {
+  const recurringSet = getRecurringWritingPromptSet(event, now);
+  if (recurringSet) return recurringSet;
   const promptSets = Array.isArray(event?.promptSets) ? event.promptSets : [];
   if (promptSets.length === 0) return null;
 
@@ -605,8 +625,37 @@ function getWritingEventPromptSet(event, now = getWritingEventNow()) {
   }, null);
 }
 
+function getRecurringWritingPromptSet(event, now = getWritingEventNow()) {
+  const definition = event?.recurringPromptSet;
+  if (!definition?.prompts?.length) return null;
+  const currentMs = parseLocalDateMs(formatKstDateKey(now));
+  const startMs = parseLocalDateMs(definition.startsLocalDate);
+  if (currentMs < startMs) return null;
+  // Count local calendar days rather than process timezone or elapsed hours.
+  const cycleLength = definition.prompts.length;
+  const cycleIndex = Math.floor((currentMs - startMs) / DAY_MS / cycleLength);
+  const cycleStartMs = startMs + cycleIndex * cycleLength * DAY_MS;
+  return {
+    ...definition,
+    startsLocalDate: new Date(cycleStartMs).toISOString().slice(0, 10),
+    endsLocalDate: new Date(cycleStartMs + (cycleLength - 1) * DAY_MS).toISOString().slice(0, 10),
+    cycleNumber: cycleIndex + 1,
+    scheduleMode: 'recurring',
+  };
+}
+
 function getNextWritingEventPromptSet(event, now = getWritingEventNow()) {
-  const promptSets = Array.isArray(event?.promptSets) ? event.promptSets : [];
+  const recurringSet = getRecurringWritingPromptSet(event, now);
+  if (recurringSet) {
+    return {
+      key: recurringSet.key,
+      startsLocalDate: new Date(parseLocalDateMs(recurringSet.endsLocalDate) + DAY_MS).toISOString().slice(0, 10),
+    };
+  }
+  const promptSets = [
+    ...(Array.isArray(event?.promptSets) ? event.promptSets : []),
+    ...(event?.recurringPromptSet ? [event.recurringPromptSet] : []),
+  ];
   if (promptSets.length === 0) return null;
 
   const currentMs = parseLocalDateMs(formatKstDateKey(now));
@@ -630,6 +679,7 @@ function listWritingEventPrompts(event) {
     ...(Array.isArray(event?.promptSets)
       ? event.promptSets.flatMap((promptSet) => promptSet.prompts || [])
       : []),
+    ...(event?.recurringPromptSet?.prompts || []),
   ];
 
   return Array.from(new Map(prompts.map((prompt) => [prompt.key, prompt])).values());
@@ -676,7 +726,8 @@ function getWritingEventStatus(eventKey = DAILY_WRITING_CAMPAIGN_KEY, now = getW
   const nextPromptSet = getNextWritingEventPromptSet(event, now);
   const hasPromptSets = Array.isArray(event.promptSets) && event.promptSets.length > 0;
   const prompts = getWritingEventPrompts(event, now);
-  const totalDays = Math.max(1, Number(event.totalDays) || prompts.length || event.prompts?.length || 1);
+  const totalDays = Math.max(1, promptSet?.scheduleMode === 'recurring'
+    ? prompts.length : Number(event.totalDays) || prompts.length || event.prompts?.length || 1);
   const baseStatus = {
     campaignKey: event.key,
     title: event.title,
@@ -716,6 +767,8 @@ function getWritingEventStatus(eventKey = DAILY_WRITING_CAMPAIGN_KEY, now = getW
   const progressPercent = Math.round((currentDay / totalDays) * 100);
   const status = {
     ...baseStatus,
+    title: promptSet?.title || event.title,
+    subtitle: promptSet?.subtitle || event.subtitle,
     totalDays,
     currentDay,
     completedDays,
@@ -730,6 +783,15 @@ function getWritingEventStatus(eventKey = DAILY_WRITING_CAMPAIGN_KEY, now = getW
 
   return {
     ...status,
+    ...(promptSet?.scheduleMode === 'recurring' ? {
+      title: promptSet.title,
+      subtitle: promptSet.subtitle,
+      scheduleMode: 'recurring',
+      cycleNumber: promptSet.cycleNumber,
+      cycleStartsLocalDate: promptSet.startsLocalDate,
+      cycleEndsLocalDate: promptSet.endsLocalDate,
+      pushReminderEnabled: promptSet.pushReminderEnabled,
+    } : { scheduleMode: 'fixed' }),
     writePath: buildWritingEventPromptWritePath(status),
   };
 }
@@ -758,7 +820,8 @@ function buildWritingEventContext(eventKey, promptKey) {
 
   return {
     eventKey: event.key,
-    eventTitle: event.title,
+    eventTitle: event.recurringPromptSet?.prompts.some((item) => item.key === prompt.key)
+      ? event.recurringPromptSet.title : event.title,
     promptKey: prompt.key,
     promptDay: prompt.day,
     promptTitle: prompt.title,

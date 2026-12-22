@@ -8,6 +8,7 @@ Glsoop.AdminPage = (function () {
 
   const overviewState = {
     days: 7,
+    campaign: '',
     initialized: false,
     loading: false,
   };
@@ -289,7 +290,9 @@ Glsoop.AdminPage = (function () {
     overviewBox.innerHTML = '<p class="gls-text-muted">운영 요약을 불러오는 중입니다...</p>';
 
     try {
-      const response = await fetch(`/api/admin/overview?days=${overviewState.days}`, {
+      const query = new URLSearchParams({ days: String(overviewState.days) });
+      if (overviewState.campaign) query.set('campaign', overviewState.campaign);
+      const response = await fetch(`/api/admin/overview?${query}`, {
         cache: 'no-store',
       });
       const payload = await parseJsonSafe(response);
@@ -362,6 +365,24 @@ Glsoop.AdminPage = (function () {
         <div class="gls-text-muted gls-text-small">비교 기간 ${escapeHtml(comparisonLabel)} · 오늘 수치는 집계 중</div>
       </div>
 
+      <section class="admin-overview-section admin-overview-card" aria-labelledby="adminAcquisitionTitle">
+        <h4 id="adminAcquisitionTitle">웹 첫 방문에서 첫 글까지</h4>
+        <label for="adminAcquisitionCampaign">캠페인</label>
+        <input id="adminAcquisitionCampaign" class="gls-input" placeholder="전체 캠페인" maxlength="120" value="${escapeHtml(overviewState.campaign)}">
+        <button id="adminAcquisitionApply" type="button" class="gls-btn gls-btn-secondary gls-btn-sm">조회</button>
+        <p class="gls-text-muted gls-text-small">이 영역은 조회 시점 기준 최근 ${Number(payload.acquisition_funnel?.days || overviewState.days)}일의 캠페인별 방문 세션입니다.</p>
+        <p class="gls-text-muted gls-text-small">${escapeHtml(payload.acquisition_funnel?.definition || '신규 계측 이후 연결 가능한 웹 방문만 표시합니다.')}</p>
+        <div class="admin-overview-metric-grid">
+          ${[
+            ['웹 방문 세션', payload.acquisition_funnel?.landing_sessions],
+            ['글감 조회 세션', payload.acquisition_funnel?.prompt_view_sessions],
+            ['글감 시작 세션', payload.acquisition_funnel?.prompt_start_sessions],
+            ['가입 인증 도달 세션', payload.acquisition_funnel?.verified_sessions],
+            ['첫 글 발행 도달 세션', payload.acquisition_funnel?.first_post_sessions],
+          ].map(([label, value]) => `<article class="admin-overview-metric"><p>${escapeHtml(label)}</p><strong>${value == null ? '미계측' : formatOverviewNumber(value)}</strong></article>`).join('')}
+        </div>
+        <p class="gls-text-muted gls-text-small">글감은 선택 경로입니다. 24시간 관찰 중 ${formatOverviewNumber(payload.acquisition_funnel?.pending_24h_users || 0)}명 · 관찰 완료 코호트 첫 글 비율 ${payload.acquisition_funnel?.first_post_24h_rate == null ? '아직 계산할 수 없음' : formatOverviewRate(payload.acquisition_funnel.first_post_24h_rate)}</p>
+      </section>
       <section class="admin-overview-section" aria-labelledby="adminOverviewHeadlineTitle">
         <div class="admin-overview-section__heading">
           <div>
@@ -592,6 +613,16 @@ Glsoop.AdminPage = (function () {
   }
 
   function bindOverviewPanelEvents(overviewBox) {
+    overviewBox.querySelector('#adminAcquisitionApply')?.addEventListener('click', () => {
+      const input = overviewBox.querySelector('#adminAcquisitionCampaign');
+      if (!input) return;
+      const campaign = input.value.trim();
+      input.setCustomValidity(campaign && !/^[a-zA-Z0-9_.:-]{1,120}$/.test(campaign)
+        ? '캠페인은 영문·숫자와 밑줄, 마침표, 콜론, 하이픈으로 입력해 주세요.' : '');
+      if (!input.reportValidity()) return;
+      overviewState.campaign = campaign;
+      loadOverview(overviewBox);
+    });
     overviewBox.querySelectorAll('[data-overview-target]').forEach((button) => {
       button.addEventListener('click', () => {
         const target = button.getAttribute('data-overview-target');

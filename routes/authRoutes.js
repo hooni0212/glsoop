@@ -20,6 +20,7 @@ const { authRequired } = require('../middleware/auth');
 const { getBaseUrl } = require('../utils/baseUrl');
 const { cleanupExpiredPending } = require('../utils/pendingSignup');
 const { logUxEvent } = require('../utils/uxEvents');
+const { normalizeAcquisitionContext, readAcquisitionContext, saveUserAcquisitionContext } = require('../utils/acquisitionContext');
 const {
   ACCOUNT_STATUS_ACTIVE,
   ACCOUNT_CLOSURE_CONFIRM_TEXT,
@@ -50,6 +51,13 @@ const { setAuthCookie, clearAuthCookie } = require('../utils/authCookie');
 const { appendViewerBlockedAuthorCondition } = require('../utils/safety');
 
 const router = express.Router();
+
+// Static auth forms fail closed when their JS has not initialized. Do not
+// reflect or log submitted values, create sessions, or send account mail here.
+router.post('/auth-form-unavailable', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return res.status(503).type('text/plain').send('페이지를 새로고침한 뒤 다시 시도해 주세요.');
+});
 
 const OTP_TTL_MINUTES = 10;
 const OTP_COOLDOWN_MS = 1000 * 60;
@@ -680,6 +688,7 @@ async function commitPendingSignup(pending) {
       createdAt: consentAt,
     });
 
+    await saveUserAcquisitionContext(newUserId, pending.acquisition_context_json);
     await dbRun('DELETE FROM pending_signups WHERE id = ?', [pending.id]);
     await dbRun('COMMIT');
     return newUserId;
@@ -890,9 +899,10 @@ router.post('/signup', signupLimiter, async (req, res) => {
         marketing_email_opt_in,
         consent_ip_hash,
         consent_user_agent,
-        consent_recorded_at
+        consent_recorded_at,
+        acquisition_context_json
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       [
         trimmedName,
@@ -908,6 +918,7 @@ router.post('/signup', signupLimiter, async (req, res) => {
         consentIpHash,
         consentUserAgent,
         consentRecordedAt,
+        JSON.stringify(normalizeAcquisitionContext(req.body.analytics_context)),
       ]
     );
 
@@ -1007,7 +1018,8 @@ router.post('/verify-email', async (req, res) => {
         marketing_email_opt_in,
         consent_ip_hash,
         consent_user_agent,
-        consent_recorded_at
+        consent_recorded_at,
+        acquisition_context_json
       FROM pending_signups
       WHERE id = ?
       `,
@@ -1117,7 +1129,9 @@ router.post('/verify-email', async (req, res) => {
       user_id: userId,
       event_name: 'verify_email_success',
       source: 'server_auth',
-      properties: { pending_id: Number(pendingId) || null },
+      ...readAcquisitionContext(pending.acquisition_context_json),
+      properties: { ...readAcquisitionContext(pending.acquisition_context_json)?.properties,
+        pending_id: Number(pendingId) || null },
     }).catch((eventErr) => {
       console.error('verify-email ux event 기록 실패:', eventErr);
     });

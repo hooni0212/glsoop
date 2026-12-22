@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const params = new URLSearchParams(window.location.search);
+  const requestedNext = window.glsoopAuthFormUtils?.safeNextPath(params.get('next'));
   const pendingId = params.get('pending_id');
   const email = params.get('email');
   const helpEl = document.getElementById('verifyEmailHelp');
@@ -39,7 +40,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const isLoginPage = normalizedPath.endsWith('/html/login.html');
 
       if (isLoginPage) {
-        const next = target.searchParams.get('next');
+        const next = requestedNext || target.searchParams.get('next');
+        if (requestedNext) target.searchParams.set('next', requestedNext);
         if (!isSafeInternalPath(next)) {
           target.searchParams.set('next', '/html/editor.html');
         }
@@ -286,4 +288,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+  // Enable submission only after this page has installed its async handler.
+  form.querySelectorAll("[data-auth-submit]").forEach((button) => { button.disabled = false; });
+
 });

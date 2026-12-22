@@ -103,7 +103,7 @@ async function loadWritingCampaign() {
   try {
     const [eventResponse, postsResponse] = await Promise.all([
       fetch(`/api/writing-events/${encodeURIComponent(WRITING_EVENT_KEY)}`, { cache: 'no-store' }),
-      fetch(`/api/writing-events/${encodeURIComponent(WRITING_EVENT_KEY)}/me/posts?limit=30`, {
+      fetch(`/api/writing-events/${encodeURIComponent(WRITING_EVENT_KEY)}/me/posts?limit=30&scope=current_cycle`, {
         cache: 'no-store',
       }),
     ]);
@@ -131,6 +131,7 @@ function renderWritingCampaign(data, posts = []) {
   if (!mount) return;
   document.getElementById('growthWritingCampaignSection')?.classList.remove('gls-hidden');
   const event = data.event || {};
+  const recurring = event.schedule_mode === 'recurring';
   const prompt = data.today_prompt || {};
   const steps = Array.isArray(data.progress_steps) ? data.progress_steps : [];
   const postByPromptKey = new Map(
@@ -164,16 +165,16 @@ function renderWritingCampaign(data, posts = []) {
     <div class="growth-writing-campaign__header">
       <div>
         <p class="gls-text-muted gls-text-small gls-mb-1">30개의 글감으로 쌓는 기록</p>
-        <h3 class="growth-section-title gls-mb-1" id="growthWritingCampaignTitle">${escapeHtml(event.title || '글숲 한달 글쓰기 프로젝트')}</h3>
+        <h3 class="growth-section-title gls-mb-1" id="growthWritingCampaignTitle">${escapeHtml(event.title || '오늘의 글감')}</h3>
         <p class="gls-text-muted gls-mb-0">${escapeHtml(event.subtitle || '')}</p>
       </div>
       <div class="growth-writing-campaign__score">
-        <strong>${escapeHtml(`${event.current_day || 0}/${event.total_days || 30}`)}</strong>
+        <strong>${escapeHtml(recurring ? `${event.current_day}/${event.total_days}번째 글감` : `${event.current_day || 0}/${event.total_days || 30}`)}</strong>
         <span>작성 ${completedCount}개</span>
       </div>
     </div>
-    <div class="growth-writing-campaign__bar" aria-label="날짜 진행률 ${progress}%"><span style="width:${progress}%"></span></div>
-    <div class="growth-writing-campaign__steps" aria-label="30일 글감 목록">${stepHtml}</div>
+    ${recurring ? '<p class="gls-text-muted">이번 순환의 기록 · 글감은 끝나지 않고 다시 이어져요.</p>' : `<div class="growth-writing-campaign__bar" aria-label="날짜 진행률 ${progress}%"><span style="width:${progress}%"></span></div>`}
+    <div class="growth-writing-campaign__steps" aria-label="글감 목록">${stepHtml}</div>
     <div class="growth-writing-campaign__today">
       <div>
         <p>${escapeHtml(`${prompt.day || event.current_day || '-'}일차 · ${event.prompt_label || '오늘의 글감'}`)}</p>
@@ -183,10 +184,16 @@ function renderWritingCampaign(data, posts = []) {
       <a class="gls-btn gls-btn-primary" href="${escapeHtml(prompt.write_path || event.write_path || '/write')}">오늘 주제로 쓰기</a>
     </div>
     <div class="growth-writing-campaign__posts">
-      <h4>내 프로젝트 글</h4>
+      <h4>${recurring ? '이번 순환에 남긴 글' : '내 프로젝트 글'}</h4>
       ${postsHtml || '<p class="gls-text-muted gls-mb-0">아직 프로젝트로 작성한 글이 없습니다.</p>'}
     </div>
   `;
+  const promptProperties = { source: 'web_growth', campaign_key: event.key,
+    prompt_key: prompt.key, local_date_key: event.local_date_key };
+  window.glsoopAnalytics?.trackEvent('today_prompt_view', promptProperties);
+  mount.querySelector('.growth-writing-campaign__today a')?.addEventListener('click', () => {
+    window.glsoopAnalytics?.trackEvent('today_prompt_start', promptProperties, { useBeacon: true });
+  });
 }
 
 function setSectionLoading(sectionId, isLoading) {

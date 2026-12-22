@@ -18,6 +18,18 @@
     'landing_path',
   ];
 
+  // Campaigns may point straight to today's prompt on the home page. Capture
+  // the same first-party attribution as /start without retaining arbitrary URL
+  // values, so signup still has this context after subsequent navigation.
+  const incoming = new URLSearchParams(window.location.search);
+  const currentCampaign = Object.fromEntries(ATTRIBUTION_FIELDS.filter(key => key.startsWith('utm_'))
+    .map(key => [key, incoming.get(key)])
+    .filter(([, value]) => typeof value === 'string' && /^[a-zA-Z0-9_.:-]{1,120}$/.test(value)));
+  if (Object.keys(currentCampaign).length) {
+    safeWrite(window.localStorage, ATTRIBUTION_KEY, JSON.stringify({ ...currentCampaign,
+      landing_path: window.location.pathname, captured_at: new Date().toISOString() }));
+  }
+
   function safeRead(storage, key) {
     try {
       return storage.getItem(key);
@@ -123,7 +135,7 @@
       keepalive: true,
       body: json,
     })
-      .then(() => true)
+      .then((response) => response.ok)
       .catch(() => false);
   }
 
@@ -131,25 +143,39 @@
     const normalizedName = normalizeEventName(eventName);
     if (!normalizedName) return;
 
+    // Auth URLs may contain email, OTP/reset tokens or nested redirect paths.
+    // Query/hash values never belong in analytics, regardless of URL length.
+    let referrer = null;
+    try {
+      const url = new URL(document.referrer);
+      referrer = `${url.origin}${url.pathname}`;
+    } catch (error) { /* No referrer is normal. */ }
     const payload = {
       event_name: normalizedName,
       session_id: getSessionId(),
       anonymous_id: getAnonymousId(),
-      page_path: `${window.location.pathname}${window.location.search || ''}`,
-      referrer: document.referrer || null,
+      page_path: window.location.pathname,
+      referrer,
       properties: normalizeProperties(properties),
     };
 
-    sendPayload(payload, options).catch(() => {
+    return sendPayload(payload, options).catch(() => {
       // 계측 전송 실패는 UX 흐름을 막지 않는다.
     });
   }
 
   window.glsoopAnalytics = {
     trackEvent,
+    getAcquisitionContext() {
+      return { anonymous_id: getAnonymousId(), session_id: getSessionId(),
+        properties: normalizeProperties({}) };
+    },
   };
 
   trackEvent('page_view', {
     document_title: String(document.title || '').slice(0, 160),
   });
+  if (['/', '/index.html'].includes(window.location.pathname) && currentCampaign.utm_campaign) {
+    trackEvent('landing_view', { landing_kind: 'home' });
+  }
 })();

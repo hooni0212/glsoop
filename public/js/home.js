@@ -75,13 +75,14 @@ const HomeCuration = (() => {
 
     const event = data.event;
     const prompt = data.today_prompt;
+    const recurring = event.schedule_mode === 'recurring';
     if (isWritingCampaignDismissed(event.key, event.local_date_key)) return;
 
     const progress = Math.max(0, Math.min(100, Number(event.progress_percent) || 0));
     mount.innerHTML = `
       <div class="home-writing-campaign__head">
         <div>
-          <p class="home-writing-campaign__eyebrow">${escapeHtml(`${prompt.day}일차 · ${event.prompt_label || '오늘의 글감'}`)}</p>
+          <p class="home-writing-campaign__eyebrow">${escapeHtml(recurring ? event.local_date_key : `${prompt.day}일차 · ${event.prompt_label || '오늘의 글감'}`)}</p>
           <h2>${escapeHtml(event.title || '글숲 한달 글쓰기 프로젝트')}</h2>
           <p>${escapeHtml(event.subtitle || '')}</p>
         </div>
@@ -94,15 +95,21 @@ const HomeCuration = (() => {
         </div>
         <a class="gls-btn gls-btn-primary" href="${escapeHtml(prompt.write_path || event.write_path || '/write')}">이 주제로 쓰기</a>
       </div>
-      <div class="home-writing-campaign__progress" aria-label="프로젝트 진행률 ${progress}%">
+      ${recurring ? '' : `<div class="home-writing-campaign__progress" aria-label="프로젝트 진행률 ${progress}%">
         <span style="width: ${progress}%"></span>
-      </div>
+      </div>`}
       <div class="home-writing-campaign__meta">
-        <span>${escapeHtml(`${event.current_day}/${event.total_days}일`)}</span>
+        <span>${escapeHtml(recurring ? '매일 한 가지 글감으로 다시 만나요' : `${event.current_day}/${event.total_days}일`)}</span>
         <a href="/html/growth.html#writing-campaign">진행 기록 보기</a>
       </div>
     `;
     mount.classList.remove('gls-hidden');
+    const promptProperties = { source: 'web_home', campaign_key: event.key,
+      prompt_key: prompt.key, local_date_key: event.local_date_key };
+    window.glsoopAnalytics?.trackEvent('today_prompt_view', promptProperties);
+    mount.querySelector('.home-writing-campaign__prompt a')?.addEventListener('click', () => {
+      window.glsoopAnalytics?.trackEvent('today_prompt_start', promptProperties, { useBeacon: true });
+    });
     document.getElementById('homeWritingCampaignDismiss')?.addEventListener('click', () => {
       dismissWritingCampaign(event.key, event.local_date_key);
     });

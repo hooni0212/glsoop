@@ -204,4 +204,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   validateToken();
+  // Enable submission only after this page has installed its async handler.
+  form.querySelectorAll("[data-auth-submit]").forEach((button) => { button.disabled = false; });
+
 });

@@ -184,7 +184,7 @@ function normalizeEventKey(input) {
   return value.slice(0, 160);
 }
 
-async function fetchUserWritingEventPosts(userId, eventKey, limit = 12) {
+async function fetchUserWritingEventPosts(userId, eventKey, limit = 12, cycle = null) {
   const parsedLimit = Number(limit);
   const safeLimit = Number.isFinite(parsedLimit) && parsedLimit > 0
     ? Math.min(30, Math.floor(parsedLimit))
@@ -192,7 +192,7 @@ async function fetchUserWritingEventPosts(userId, eventKey, limit = 12) {
 
   return allAsync(
     `
-      SELECT
+      SELECT * FROM (SELECT
         p.id,
         p.title,
         p.content,
@@ -203,15 +203,21 @@ async function fetchUserWritingEventPosts(userId, eventKey, limit = 12) {
         ctx.prompt_key,
         ctx.prompt_day,
         ctx.prompt_title,
-        ctx.prompt_body
+        ctx.prompt_body,
+        ROW_NUMBER() OVER (
+          PARTITION BY ctx.prompt_key ORDER BY datetime(p.created_at) DESC, p.id DESC
+        ) AS prompt_rank
       FROM post_writing_event_contexts ctx
       JOIN posts p ON p.id = ctx.post_id
       WHERE ctx.user_id = ?
         AND ctx.event_key = ?
-      ORDER BY COALESCE(ctx.prompt_day, 9999) ASC, datetime(p.created_at) ASC, p.id ASC
+        ${cycle ? 'AND datetime(p.created_at) >= datetime(?) AND datetime(p.created_at) < datetime(?)' : ''}
+      )
+      ${cycle ? 'WHERE prompt_rank = 1' : ''}
+      ORDER BY COALESCE(prompt_day, 9999) ASC, datetime(created_at) ASC, id ASC
       LIMIT ?
     `,
-    [userId, eventKey, safeLimit]
+    [userId, eventKey, ...(cycle ? [cycle.start, cycle.end] : []), safeLimit]
   );
 }
 
@@ -265,6 +271,10 @@ router.get('/writing-events/:eventKey', (req, res) => {
       prompt_set_starts_local_date: status.promptSetStartsLocalDate,
       next_prompt_set_key: status.nextPromptSetKey,
       next_prompt_set_starts_local_date: status.nextPromptSetStartsLocalDate,
+      schedule_mode: status.scheduleMode || 'fixed',
+      cycle_number: status.cycleNumber || null,
+      cycle_starts_local_date: status.cycleStartsLocalDate || null,
+      cycle_ends_local_date: status.cycleEndsLocalDate || null,
     },
     today_prompt: status.prompt
       ? {
@@ -284,7 +294,14 @@ router.get('/writing-events/:eventKey/me/posts', authRequired, async (req, res) 
   }
 
   try {
-    const posts = await fetchUserWritingEventPosts(req.user.id, eventKey, req.query.limit || 12);
+    const status = req.query.scope === 'current_cycle' ? getWritingEventStatus(eventKey) : null;
+    // The default endpoint still returns history for older clients. Only new
+    // cycle calendars opt into a KST-bounded, one-post-per-prompt view.
+    const cycle = status?.scheduleMode === 'recurring' ? {
+      start: `${status.cycleStartsLocalDate}T00:00:00+09:00`,
+      end: new Date(Date.parse(`${status.cycleEndsLocalDate}T00:00:00+09:00`) + 86400000).toISOString(),
+    } : null;
+    const posts = await fetchUserWritingEventPosts(req.user.id, eventKey, req.query.limit || 12, cycle);
     return res.json({
       ok: true,
       event_key: eventKey,

@@ -4,6 +4,8 @@ FROM node:22-trixie-slim AS dependencies
 
 WORKDIR /app
 COPY package.json package-lock.json ./
+COPY .npmrc ./
+COPY vendor ./vendor
 RUN npm ci --omit=dev \
     && node -e "require('sqlite3'); require('sharp')" \
     && npm cache clean --force

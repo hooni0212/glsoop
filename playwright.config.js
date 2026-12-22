@@ -46,6 +46,7 @@ module.exports = defineConfig({
       NODE_ENV: 'development',
       DB_PATH: e2eDbRelativePath,
       DB_AUTOINIT: 'false',
+      OPS_API_ENABLED: 'true',
       JWT_SECRET: 'devsecret',
       JWT_ISSUER: 'glsoop',
       JWT_AUDIENCE: 'glsoop-client',

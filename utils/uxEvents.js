@@ -1,5 +1,6 @@
 const db = require('../db');
 const { normalizeDeviceClass, normalizePlatformFamily } = require('./deviceAnalytics');
+const { analyticsPath, sanitizeAnalyticsProperties } = require('./acquisitionContext');
 
 const EVENT_NAME_PATTERN = /^[a-z0-9_]+$/;
 const MAX_EVENT_NAME_LENGTH = 64;
@@ -83,11 +84,13 @@ async function logUxEvent(payload = {}) {
     payload.anonymousId || payload.anonymous_id,
     MAX_ANONYMOUS_ID_LENGTH
   );
-  const pagePath = normalizeText(payload.pagePath || payload.page_path, MAX_PAGE_PATH_LENGTH);
-  const referrer = normalizeText(payload.referrer, MAX_REFERRER_LENGTH);
-  const propertiesJson = normalizePropertiesJson(
+  const pagePath = normalizeText(analyticsPath(payload.pagePath || payload.page_path), MAX_PAGE_PATH_LENGTH);
+  const referrer = normalizeText(analyticsPath(payload.referrer, true), MAX_REFERRER_LENGTH);
+  const rawProperties = normalizePropertiesJson(
     payload.propertiesJson || payload.properties_json || payload.properties
   );
+  let propertiesJson = null;
+  try { propertiesJson = normalizePropertiesJson(sanitizeAnalyticsProperties(JSON.parse(rawProperties))); } catch { /* Malformed legacy properties are omitted. */ }
   const deviceClass = normalizeDeviceClass(payload.deviceClass || payload.device_class);
   const platformFamily = normalizePlatformFamily(
     payload.platformFamily || payload.platform_family

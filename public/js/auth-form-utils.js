@@ -197,7 +197,27 @@
     feedbackEl.textContent = '';
   }
 
+  // Carry the chosen writing destination through signup/OTP without allowing
+  // external redirects or loops back into an authentication page.
+  function safeNextPath(value) {
+    if (
+      typeof value !== 'string' ||
+      !value.startsWith('/') ||
+      value.startsWith('//') ||
+      /[\\\u0000-\u001f\u007f]/.test(value)
+    ) return null;
+    try {
+      const target = new URL(value, global.location.origin);
+      if (target.origin !== global.location.origin) return null;
+      if (/^\/html\/(?:login|signup|verify-email|forgot-password)(?:\.html)?\/?$/.test(target.pathname)) return null;
+      return value;
+    } catch (error) {
+      return null;
+    }
+  }
+
   global.glsoopAuthFormUtils = {
+    safeNextPath,
     findInput,
     setFieldInvalid,
     clearFieldErrors,

@@ -223,15 +223,24 @@ test.describe('Writing event post contexts', () => {
       draftKeyPrefix
     );
 
-    const createResponsePromise = page.waitForResponse(
-      (response) => response.url().endsWith('/api/posts') && response.request().method() === 'POST'
-    );
+    // Read the real server response before the app's immediate redirect can
+    // evict Chromium's response body. Fulfil with that same response unchanged.
+    let publication;
+    await page.route('**/api/posts', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const response = await route.fetch();
+      publication = {
+        status: response.status(),
+        payload: await response.json(),
+        request: route.request().postDataJSON(),
+      };
+      await route.fulfill({ response });
+    });
     await page.locator('#saveBtn').click();
-    const createResponse = await createResponsePromise;
-    expect(createResponse.status()).toBe(200);
-    const createPayload = await createResponse.json();
+    await expect.poll(() => publication?.status).toBe(200);
+    const createPayload = publication.payload;
     expect(createPayload.post_id).toBeTruthy();
-    expect(createResponse.request().postDataJSON()).toMatchObject({
+    expect(publication.request).toMatchObject({
       title: '브라우저에서 완성한 프로젝트 글',
       category: status.today_prompt.defaultCategory,
       writing_event_context: {
@@ -327,6 +336,26 @@ test.describe('Writing event post contexts', () => {
       prompt_title: prompt.title,
     });
     expect(listPayload.posts[0].excerpt).toContain('창밖으로 보이는 장면');
+  });
+
+  test('preserves legacy context aliases while storing canonical prompt data', async ({ request }, testInfo) => {
+    const headers = buildAuthHeaders(getProjectUserId(testInfo));
+    const prompt = DAILY_WRITING_PROMPTS[1];
+    for (const key of ['writingEventContext', 'campaign_context', 'campaignContext']) {
+      const response = await request.post('/api/posts', {
+        headers,
+        data: {
+          title: `호환 context ${key}`, content: '기존 클라이언트의 글감 기록입니다.', category: 'essay',
+          [key]: { campaignKey: DAILY_WRITING_CAMPAIGN_KEY, campaignPromptKey: prompt.key, prompt_day: 99 },
+        },
+      });
+      expect(response.status()).toBe(200);
+      const payload = await response.json();
+      const stored = await withDb((db) => dbGet(db,
+        'SELECT event_key, prompt_key, prompt_day FROM post_writing_event_contexts WHERE post_id = ?',
+        [payload.post_id]));
+      expect(stored).toMatchObject({ event_key: DAILY_WRITING_CAMPAIGN_KEY, prompt_key: prompt.key, prompt_day: prompt.day });
+    }
   });
 
   test('publishes body-first writing without requiring a title', async ({ request }, testInfo) => {
