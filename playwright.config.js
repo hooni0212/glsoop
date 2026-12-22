@@ -65,6 +65,7 @@ module.exports = defineConfig({
         'https://apps.apple.com/kr/app/%EA%B8%80%EC%88%B2/id6761228925',
       IG_UPLOAD_STAGING_DIR: path.posix.join('tmp', 'e2e-ig-upload-staging'),
       IG_UPLOAD_STAGING_MAX_AGE_SECONDS: '3600',
+      IG_CLOUD_STAGING_API_KEY: 'd'.repeat(64), // synthetic local E2E key only
       MONETIZATION_WEBHOOK_SECRET: 'e2e-webhook-secret',
     },
   },

@@ -49,6 +49,7 @@ const photoSaveRoutes = require('./routes/photoSaveRoutes');
 const profilePhotoRoutes = require('./routes/profilePhotoRoutes');
 const draftRoutes = require('./routes/draftRoutes');
 const instagramStagingRoutes = require('./routes/instagramStagingRoutes');
+const { createRouter: createInstagramCloudStagingRoutes } = require('./routes/instagramCloudStagingRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const opsRoutes = require('./routes/opsRoutes');
 const adminPageRoutes = require('./routes/adminPageRoutes');
@@ -136,7 +137,11 @@ app.use((req, res, next) => {
   res.on('finish', () => {
     const ms = Date.now() - start;
     if (ms >= 300) {
-      const logPath = req.originalUrl.startsWith('/api/ops/') ? '/api/ops/[redacted]' : req.originalUrl;
+      const logPath = req.originalUrl.startsWith('/api/ops/')
+        ? '/api/ops/[redacted]'
+        : /^\/(?:api\/)?ig-cloud-staging(?:\/|[?]|$)/.test(req.originalUrl)
+          ? '/ig-cloud-staging/[redacted]'
+          : req.originalUrl;
       console.log(`[SLOW ${ms}ms] ${req.method} ${logPath} -> ${res.statusCode}`);
     }
   });
@@ -169,6 +174,7 @@ app.get(['/apple-app-site-association', '/.well-known/apple-app-site-association
 
 // Instagram Content Publishing API가 카드뉴스 PNG를 가져가기 위한 임시 공개 자산 route.
 app.use(instagramStagingRoutes);
+app.use(createInstagramCloudStagingRoutes());
 
 // 정적 파일 제공
 app.use(express.static(path.join(__dirname, 'public')));
