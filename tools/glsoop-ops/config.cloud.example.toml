@@ -1,0 +1,19 @@
+# For a Codex host using a REGISTERED remote executor with remote MCP stdio support.
+# Replace the executor ID and checkout path with values from that actual environment.
+# Use the CLI fallback if that cloud host does not expose this MCP configuration surface.
+[mcp_servers.glsoop_ops]
+command = "node"
+args = ["--use-env-proxy", "/absolute/cloud/checkout/glsoop/tools/glsoop-ops/stdio.js"]
+environment_id = "REPLACE_WITH_REGISTERED_ENVIRONMENT_ID"
+env_vars = [
+  { name = "GLSOOP_OPS_TOKEN", source = "remote" },
+  { name = "GLSOOP_OPS_BASE_URL", source = "remote" },
+  { name = "HTTPS_PROXY", source = "remote" },
+  { name = "HTTP_PROXY", source = "remote" },
+  { name = "NO_PROXY", source = "remote" },
+  { name = "https_proxy", source = "remote" },
+  { name = "http_proxy", source = "remote" },
+  { name = "no_proxy", source = "remote" },
+  { name = "NODE_EXTRA_CA_CERTS", source = "remote" },
+]
+enabled_tools = ["get_overview", "search_users", "get_user_summary", "get_user_activity", "list_operational_alerts"]

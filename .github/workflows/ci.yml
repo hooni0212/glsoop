@@ -31,5 +31,17 @@ jobs:
       - run: npm run check:orphans
       - name: Test the core writing loop
         run: npm test -- --project=desktop-chrome tests/e2e/writing-event-posts.spec.js tests/e2e/auth-form-initial-state.spec.js tests/e2e/acquisition-funnel.spec.js
+      - name: Test read-only operations access and existing admin authentication
+        run: npm test -- --project=desktop-chrome tests/e2e/ops-readonly-api.spec.js tests/e2e/admin-overview-api.spec.js tests/e2e/auth-session-management.spec.js
       - name: Build production container
-        run: docker build --tag glsoop-server:ci .
+        run: docker build --label org.opencontainers.image.revision=${{ github.sha }} --tag glsoop-server:ci .
+      - name: Export verified production image
+        run: docker save glsoop-server:ci | gzip -1 > glsoop-server-image.tar.gz
+      - name: Preserve verified image for approved deployment
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: glsoop-server-${{ github.sha }}
+          path: glsoop-server-image.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3

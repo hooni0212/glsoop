@@ -1,0 +1,15 @@
+# Copy ONE connection into the configuration used by the intended Codex host.
+# Replace the absolute checkout path. Do not put credential values in this file.
+# Local: GLSOOP_OPS_TOKEN_FILE points to the mode-600 credential file.
+# Cloud stdio: GLSOOP_OPS_TOKEN is provided by an HTTPS network secret for glsoop.com.
+[mcp_servers.glsoop_ops]
+command = "node"
+args = ["--use-env-proxy", "/absolute/path/to/glsoop/tools/glsoop-ops/stdio.js"]
+env_vars = ["GLSOOP_OPS_BASE_URL", "GLSOOP_OPS_TOKEN_FILE", "GLSOOP_OPS_TOKEN", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy", "NODE_EXTRA_CA_CERTS"]
+enabled_tools = ["get_overview", "search_users", "get_user_summary", "get_user_activity", "list_operational_alerts"]
+
+# Alternative for a host that supports direct remote MCP and can supply its bearer:
+# [mcp_servers.glsoop_ops]
+# url = "https://glsoop.com/api/ops/v1/mcp"
+# bearer_token_env_var = "GLSOOP_OPS_TOKEN"
+# enabled_tools = ["get_overview", "search_users", "get_user_summary", "get_user_activity", "list_operational_alerts"]

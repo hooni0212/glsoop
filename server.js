@@ -50,6 +50,7 @@ const profilePhotoRoutes = require('./routes/profilePhotoRoutes');
 const draftRoutes = require('./routes/draftRoutes');
 const instagramStagingRoutes = require('./routes/instagramStagingRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const opsRoutes = require('./routes/opsRoutes');
 const adminPageRoutes = require('./routes/adminPageRoutes');
 const authPageRoutes = require('./routes/authPageRoutes');
 const supportPageRoutes = require('./routes/supportPageRoutes');
@@ -135,7 +136,8 @@ app.use((req, res, next) => {
   res.on('finish', () => {
     const ms = Date.now() - start;
     if (ms >= 300) {
-      console.log(`[SLOW ${ms}ms] ${req.method} ${req.originalUrl} -> ${res.statusCode}`);
+      const logPath = req.originalUrl.startsWith('/api/ops/') ? '/api/ops/[redacted]' : req.originalUrl;
+      console.log(`[SLOW ${ms}ms] ${req.method} ${logPath} -> ${res.statusCode}`);
     }
   });
   next();
@@ -149,6 +151,8 @@ app.use('/api', (req, res, next) => {
   next();
 });
 app.use('/api', apiRequestMetricsMiddleware);
+// Keep service calls outside ordinary user/page/static handlers and their request logs.
+app.use('/api/ops/v1', opsRoutes);
 
 // 관리자 페이지 HTML 차단/보호 라우트 (정적 파일보다 먼저!)
 app.use(adminPageRoutes);
