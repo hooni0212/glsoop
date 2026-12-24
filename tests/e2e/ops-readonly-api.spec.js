@@ -196,6 +196,7 @@ test.describe('Codex read-only operations', () => {
       for (const [day, route, method, status, count, totalMs, maxMs] of [
         [clock.day, '/api/login', 'PATCH', 4, 19, 21000, 18757],
         [clock.day, '/api/posts', 'PATCH', 2, 3, 9000, 3000],
+        [clock.day, '/api/feed-images/preview/sessions/PRIVATE_SESSION', 'PATCH', 2, 2, 21000, 20000],
         [clock.day, '/api/PRIVATE_ROUTE@example.test', 'PATCH', 4, 7, 350, 100],
         [clock.day, '/api/PRIVATE_ROUTE@example.test', 'PRIVATE_METHOD', 4, 2, 50, 25],
         [clock.outside, '/api/login', 'PATCH', 4, 500, 500000, 300000],
@@ -223,7 +224,8 @@ test.describe('Codex read-only operations', () => {
         .toMatchObject({ status_class: 4, request_count: 19, max_duration_ms: 18757, average_duration_ms: 1105 });
       expect(data.api.client_error_groups.find((row) => row.category === 'other_api' && row.method === 'OTHER'))
         .toMatchObject({ request_count: 2 });
-      expect(data.api.slowest_groups[0]).toMatchObject({ category: 'login', max_duration_ms: 18757 });
+      expect(data.api.slowest_groups[0]).toMatchObject({ category: 'image_rendering', max_duration_ms: 20000,
+        request_count: 2, average_duration_ms: 10500 });
       expect(data.api.exact_status_codes_available).toBe(false);
       expect(JSON.stringify(data)).not.toMatch(/PRIVATE_|@example|token_id|user_id|payload_json|route_key/);
       expect(await snapshot()).toEqual(original);
