@@ -74,6 +74,14 @@ User projection: ID, nickname, verification status, account status, created-at t
 
 Overview uses the same aggregate service and metric definitions as the existing admin, including aggregate draft counts. It includes a data-quality note: incomplete event collection, historical signup-time reconstruction, partial current day, and zero-denominator rate conventions. Activity summaries use a half-open KST period including today. No-posts means no **retained** posts; it does not prove the user never wrote or visited.
 
+The operations overview also includes `diagnostics`, without adding tools or scopes:
+
+- `safety.open_groups`: currently open reports grouped by fixed status/target type, overdue counts and unavailable target counts. An unavailable target can have been deleted or changed; it is not a reason to dismiss a report automatically.
+- `push.queued_groups`: mutually exclusive queue reasons in precedence order: unsupported provider, missing token, disabled token, future retry, active lock, then ready. The response exposes three scheduler enable flags and the effective lock timeout, never device tokens, recipient IDs, notification text, payloads or provider errors. Ready means the queue selector's conditions match, not that dispatch is enabled, consent is valid or delivery succeeded. Reading never starts a dispatcher.
+- `api.client_error_groups` and `api.slowest_groups`: the top ten fixed API categories/methods/status classes in the overview period. Arbitrary stored paths and methods are folded into `other_api`/`OTHER` before aggregation; they are never returned. Counts/weighted mean/max can locate a category needing investigation, but historical metrics store only status classes, not exact HTTP codes, callers, traces or causes. A 4xx is not automatically a product bug or a bot request. `*_group_count` reports the total group count before truncation.
+
+Reports/queue/runtime flags are current snapshots; API metrics use the same KST period as the overview and include the partial current day. Queries can observe intervening changes. These diagnostics use existing tables, collect no additional raw request data, and do not modify reports, queues or tokens. The legacy admin overview and existing fields remain unchanged.
+
 Errors: 400 invalid arguments; 401 invalid/missing/expired/revoked credential or disabled account; 403 insufficient scope/origin; 404 missing operation/user or disabled API; 405 write methods; 429 request limit; 503 unavailable audit storage. Unknown/internal errors contain no SQL or record data. Every successful operation must persist an audit record before releasing its result.
 
 ## Disable, rotate and inspect

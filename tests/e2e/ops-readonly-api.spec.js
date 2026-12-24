@@ -148,6 +148,96 @@ test.describe('Codex read-only operations', () => {
     expect((await request.get('/api/ops/v1/users', { headers: auth(cloud.token) })).status()).toBe(401);
   });
 
+  test('diagnoses backlog and request groups without leaking stored text or changing queue state', async ({ request }) => {
+    const read = async () => {
+      const response = await request.get('/api/ops/v1/overview?days=7', { headers: auth() });
+      expect(response.status()).toBe(200);
+      return (await response.json()).diagnostics;
+    };
+    const before = await read();
+    const queueIds = [];
+    const reportIds = [];
+    const metricRows = [];
+    let activityId;
+    let activeToken;
+    let disabledToken;
+    try {
+      activityId = (await run(`INSERT INTO activity_events (recipient_user_id, event_type, title, body)
+        VALUES (?, 'system', 'PRIVATE_DIAGNOSTIC', 'PRIVATE_DIAGNOSTIC')`, [USER])).lastID;
+      for (const enabled of [1, 0]) {
+        const id = (await run(`INSERT INTO push_tokens (user_id, token, platform, enabled)
+          VALUES (?, ?, 'unknown', ?)`, [USER, `PRIVATE_DEVICE_${crypto.randomUUID()}`, enabled])).lastID;
+        if (enabled) activeToken = id; else disabledToken = id;
+      }
+      const clock = (await all(`SELECT CURRENT_TIMESTAMP AS now, datetime('now', '+1 day') AS later,
+        datetime('now', '-61 minutes') AS stale, date('now', '+9 hours') AS day,
+        date('now', '-60 days', '+9 hours') AS outside`))[0];
+      for (const [tokenId, provider, nextAt, lockedAt] of [
+        [activeToken, 'expo', null, null], [disabledToken, 'expo', null, null],
+        [null, 'expo', null, null], [activeToken, 'expo', clock.later, null],
+        [activeToken, 'expo', null, clock.now], [activeToken, 'PRIVATE_PROVIDER', null, null],
+        [activeToken, 'expo', null, clock.stale],
+      ]) {
+        queueIds.push((await run(`INSERT INTO push_delivery_queue
+          (activity_event_id, recipient_user_id, push_token_id, title, body, payload_json,
+           provider, next_attempt_at, locked_at)
+          VALUES (?, ?, ?, 'PRIVATE_DIAGNOSTIC', 'PRIVATE_DIAGNOSTIC', '{"secret":"PRIVATE_PAYLOAD"}', ?, ?, ?)`,
+        [activityId, USER, tokenId, provider, nextAt, lockedAt])).lastID);
+      }
+      for (const [type, target, status, age] of [
+        ['post', null, 'queued', '-8 days'], ['user', USER, 'reviewing', '-2 hours'],
+        ['PRIVATE_TARGET', null, 'queued', '-2 hours'],
+      ]) {
+        reportIds.push((await run(`INSERT INTO safety_reports
+          (reporter_id, target_type, target_user_id, source, reason_code, detail, status, created_at)
+          VALUES (?, ?, ?, 'PRIVATE_SOURCE', 'PRIVATE_REASON', 'PRIVATE_DIAGNOSTIC', ?, datetime('now', ?))`,
+        [USER, type, target, status, age])).lastID);
+      }
+      for (const [day, route, method, status, count, totalMs, maxMs] of [
+        [clock.day, '/api/login', 'PATCH', 4, 19, 21000, 18757],
+        [clock.day, '/api/posts', 'PATCH', 2, 3, 9000, 3000],
+        [clock.day, '/api/PRIVATE_ROUTE@example.test', 'PATCH', 4, 7, 350, 100],
+        [clock.day, '/api/PRIVATE_ROUTE@example.test', 'PRIVATE_METHOD', 4, 2, 50, 25],
+        [clock.outside, '/api/login', 'PATCH', 4, 500, 500000, 300000],
+      ]) {
+        await run(`INSERT INTO api_request_daily_metrics
+          (day_key, route_key, method, status_class, request_count, duration_total_ms, duration_max_ms)
+          VALUES (?, ?, ?, ?, ?, ?, ?)`, [day, route, method, status, count, totalMs, maxMs]);
+        metricRows.push([day, route, method]);
+      }
+      const snapshot = () => all(`SELECT id, status, attempt_count, next_attempt_at, locked_at
+        FROM push_delivery_queue WHERE activity_event_id = ? ORDER BY id`, [activityId]);
+      const original = await snapshot();
+      const data = await read();
+      expect(data.push).toMatchObject({ dispatch_enabled: false, marketing_reminders_enabled: false,
+        writing_reminders_enabled: false, lock_timeout_minutes: 10 });
+      for (const [reason, extra] of Object.entries({ ready: 2, disabled_token: 1, missing_token: 1,
+        retry_scheduled: 1, locked: 1, unsupported_provider: 1 })) {
+        const count = (rows) => rows.find((row) => row.reason === reason)?.count || 0;
+        expect(count(data.push.queued_groups) - count(before.push.queued_groups)).toBe(extra);
+      }
+      expect(data.safety.open_groups.find((row) => row.status === 'queued' && row.target_type === 'post'))
+        .toMatchObject({ unavailable_target_count: 1, overdue_24h_count: 1 });
+      expect(data.safety.open_groups.find((row) => row.target_type === 'other')).toMatchObject({ count: 1 });
+      expect(data.api.client_error_groups.find((row) => row.category === 'login' && row.method === 'PATCH'))
+        .toMatchObject({ status_class: 4, request_count: 19, max_duration_ms: 18757, average_duration_ms: 1105 });
+      expect(data.api.client_error_groups.find((row) => row.category === 'other_api' && row.method === 'OTHER'))
+        .toMatchObject({ request_count: 2 });
+      expect(data.api.slowest_groups[0]).toMatchObject({ category: 'login', max_duration_ms: 18757 });
+      expect(data.api.exact_status_codes_available).toBe(false);
+      expect(JSON.stringify(data)).not.toMatch(/PRIVATE_|@example|token_id|user_id|payload_json|route_key/);
+      expect(await snapshot()).toEqual(original);
+      expect((await all('SELECT enabled FROM push_tokens WHERE id = ?', [activeToken]))[0].enabled).toBe(1);
+      expect((await all('SELECT status FROM safety_reports WHERE id = ?', [reportIds[0]]))[0].status).toBe('queued');
+    } finally {
+      for (const id of queueIds) await run('DELETE FROM push_delivery_queue WHERE id = ?', [id]);
+      for (const id of reportIds) await run('DELETE FROM safety_reports WHERE id = ?', [id]);
+      if (activityId) await run('DELETE FROM activity_events WHERE id = ?', [activityId]);
+      for (const id of [activeToken, disabledToken].filter(Boolean)) await run('DELETE FROM push_tokens WHERE id = ?', [id]);
+      for (const params of metricRows) await run('DELETE FROM api_request_daily_metrics WHERE day_key = ? AND route_key = ? AND method = ?', params);
+    }
+  });
+
   test('records success and rejection without storing queries or credentials', async ({ request }) => {
     await request.get(`/api/ops/v1/users/${USER}`, { headers: auth() });
     await request.get('/api/ops/v1/users?search=PRIVATE_QUERY&limit=101', { headers: auth() });

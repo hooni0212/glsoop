@@ -1,6 +1,7 @@
 const { getAsync, allAsync, runAsync } = require('../utils/questService');
 const { fetchAdminOverview, buildOverviewPeriod } = require('../utils/adminOverview');
 const { OpsError, refreshOpsIdentity, withOpsAudit } = require('../utils/opsAccess');
+const { fetchOpsDiagnostics } = require('./opsDiagnostics');
 
 const OPERATIONS = Object.freeze({
   get_overview: 'overview:read', search_users: 'users:read', get_user_summary: 'users:read',
@@ -124,6 +125,7 @@ async function executeOpsRead(identity, operation, args = {}, context = {}) {
     switch (operation) {
       case 'get_overview': {
         payload = await fetchAdminOverview({ days: daysArg(args.days) });
+        payload.diagnostics = await fetchOpsDiagnostics(payload.period);
         payload.data_quality = {
           activity: '수집된 이벤트 기준이며 계측 누락 가능성이 있습니다. 이벤트 0건은 실제 미접속을 확정하지 않습니다.',
           signup_time: '기존 계정의 가입 시각은 과거 기록으로 보정되었을 수 있습니다.',
